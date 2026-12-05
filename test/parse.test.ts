@@ -174,6 +174,29 @@ describe("normalizeForm robustness", () => {
     expect(form.questions).toEqual([]);
   });
 
+  it("treats verified email collection as requiring sign-in", () => {
+    const data = [
+      null,
+      [
+        null,
+        [],
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        "T",
+        null,
+        [null, null, null, null, null, null, 2],
+      ],
+    ];
+    const form = normalizeForm(data, { formIdHint: "x" });
+    expect(form.emailCollection).toBe("verified");
+    expect(form.collectsEmail).toBe(true);
+    expect(form.requiresSignIn).toBe(true);
+  });
+
   it("reports unknown navigation values", () => {
     const data = [
       null,

@@ -59,14 +59,22 @@ export function formResponseUrl(formId: string): string {
   return `https://docs.google.com/forms/d/e/${formId}/formResponse`;
 }
 
+function tryUrl(url: string | URL): URL | undefined {
+  if (typeof url !== "string") return url;
+  try {
+    return new URL(url);
+  } catch {
+    return undefined;
+  }
+}
+
 /** True when a fetch/navigation landed on Google's sign-in page. */
 export function isSignInUrl(url: string | URL): boolean {
-  const u = typeof url === "string" ? new URL(url) : url;
-  return u.hostname === "accounts.google.com" || u.pathname.startsWith("/ServiceLogin");
+  const u = tryUrl(url);
+  return !!u && (u.hostname === "accounts.google.com" || u.pathname.startsWith("/ServiceLogin"));
 }
 
 /** True when the form owner has stopped accepting responses. */
 export function isClosedFormUrl(url: string | URL): boolean {
-  const u = typeof url === "string" ? new URL(url) : url;
-  return u.pathname.endsWith("/closedform");
+  return tryUrl(url)?.pathname.endsWith("/closedform") ?? false;
 }

@@ -222,7 +222,9 @@ export function normalizeForm(data: unknown[], opts: ParseOptions = {}): Normali
     formId,
     title: text(form[FORM.TITLE]) ?? text(data[TOP.FILE_NAME]) ?? "(untitled form)",
     description: text(form[FORM.DESCRIPTION]),
-    requiresSignIn: opts.requiresSignIn ?? false,
+    // Verified-email forms load anonymously but stay read-only until the
+    // respondent signs in (verified on live forms, 2026-12).
+    requiresSignIn: (opts.requiresSignIn ?? false) || emailCollection === "verified",
     collectsEmail: emailCollection === "verified" || emailCollection === "respondent_input",
     emailCollection,
     pageCount: pages.length,

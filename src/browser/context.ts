@@ -29,7 +29,10 @@ export async function launchPersistent(
     const context = await chromium.launchPersistentContext(userDataDir, {
       executablePath: browser.path,
       headless: opts.headless,
-      viewport: { width: 1000, height: 900 },
+      viewport: { width: 900, height: 900 },
+      // Google's UI text (Next/Submit, AM/PM pickers) follows the viewer's locale.
+      // Pin it so selectors behave the same for everyone. Form content is unaffected.
+      locale: "en-US",
     });
     log.debug(`launched ${browser.kind} (${opts.headless ? "headless" : "visible"})`);
     return { context, browser };
