@@ -1,0 +1,323 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`handmade-basic > matches snapshot 1`] = `
+{
+  "collectsEmail": true,
+  "confirmationMessage": "Your response has been recorded.",
+  "description": "Synthetic fixture: single page, common question types.",
+  "emailCollection": "respondent_input",
+  "formId": "1FAIpQLSfHANDMADEbasic000000000000000000000000000000000",
+  "pageCount": 1,
+  "pages": [
+    {
+      "index": 0,
+      "next": {
+        "type": "submit",
+      },
+    },
+  ],
+  "questions": [
+    {
+      "description": undefined,
+      "entryId": "1000",
+      "page": 0,
+      "questionId": "100",
+      "rawType": 0,
+      "required": true,
+      "title": "Full name",
+      "type": "short_text",
+    },
+    {
+      "description": "10 digits",
+      "entryId": "1001",
+      "page": 0,
+      "questionId": "101",
+      "rawType": 0,
+      "required": false,
+      "title": "Phone",
+      "type": "short_text",
+      "validation": {
+        "message": "Enter 10 digits.",
+        "pattern": "^[0-9]{10}$",
+      },
+    },
+    {
+      "description": undefined,
+      "entryId": "1002",
+      "page": 0,
+      "questionId": "102",
+      "rawType": 1,
+      "required": false,
+      "title": "About you",
+      "type": "paragraph",
+    },
+    {
+      "allowsOther": true,
+      "description": undefined,
+      "entryId": "1003",
+      "options": [
+        "A",
+        "B",
+        "C",
+      ],
+      "page": 0,
+      "questionId": "103",
+      "rawType": 2,
+      "required": true,
+      "title": "Section",
+      "type": "multiple_choice",
+    },
+    {
+      "allowsOther": true,
+      "description": undefined,
+      "entryId": "1004",
+      "options": [
+        "Music",
+        "Sports",
+        "Reading",
+      ],
+      "page": 0,
+      "questionId": "104",
+      "rawType": 4,
+      "required": false,
+      "title": "Interests",
+      "type": "checkboxes",
+    },
+    {
+      "description": undefined,
+      "entryId": "1007",
+      "options": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+      ],
+      "page": 0,
+      "questionId": "107",
+      "rawType": 5,
+      "required": true,
+      "scale": {
+        "max": 5,
+        "maxLabel": "Great",
+        "min": 1,
+        "minLabel": "Poor",
+      },
+      "title": "Satisfaction",
+      "type": "linear_scale",
+    },
+  ],
+  "requiresSignIn": false,
+  "title": "Handmade Basic Form",
+  "warnings": [],
+}
+`;
+
+exports[`handmade-multipage > matches snapshot 1`] = `
+{
+  "collectsEmail": false,
+  "confirmationMessage": undefined,
+  "description": undefined,
+  "emailCollection": "none",
+  "formId": "1FAIpQLSfHANDMADEmulti000000000000000000000000000000000",
+  "pageCount": 3,
+  "pages": [
+    {
+      "index": 0,
+      "next": {
+        "type": "next",
+      },
+    },
+    {
+      "description": "Tell us more",
+      "index": 1,
+      "next": {
+        "type": "next",
+      },
+      "title": "Details",
+    },
+    {
+      "description": undefined,
+      "index": 2,
+      "next": {
+        "type": "submit",
+      },
+      "title": "Logistics",
+    },
+  ],
+  "questions": [
+    {
+      "branching": {
+        "No": {
+          "type": "submit",
+        },
+        "Yes": {
+          "page": 2,
+          "type": "page",
+        },
+      },
+      "description": undefined,
+      "entryId": "2000",
+      "options": [
+        "Yes",
+        "No",
+      ],
+      "page": 0,
+      "questionId": "200",
+      "rawType": 2,
+      "required": true,
+      "title": "Attending?",
+      "type": "multiple_choice",
+    },
+    {
+      "description": undefined,
+      "entryId": "2001",
+      "options": [
+        "Veg",
+        "Chicken",
+        "Fish",
+      ],
+      "page": 1,
+      "questionId": "201",
+      "rawType": 3,
+      "required": true,
+      "title": "Meal",
+      "type": "dropdown",
+    },
+    {
+      "description": undefined,
+      "grid": {
+        "columns": [
+          "Bad",
+          "OK",
+          "Good",
+        ],
+        "multiPerRow": false,
+        "rows": [
+          {
+            "entryId": "2020",
+            "label": "Morning",
+            "required": true,
+          },
+          {
+            "entryId": "2021",
+            "label": "Afternoon",
+            "required": false,
+          },
+        ],
+      },
+      "page": 1,
+      "questionId": "202",
+      "rawType": 7,
+      "required": true,
+      "title": "Rate the sessions",
+      "type": "multiple_choice_grid",
+    },
+    {
+      "description": undefined,
+      "grid": {
+        "columns": [
+          "Mon",
+          "Tue",
+        ],
+        "multiPerRow": true,
+        "rows": [
+          {
+            "entryId": "2030",
+            "label": "Morning",
+            "required": false,
+          },
+          {
+            "entryId": "2031",
+            "label": "Evening",
+            "required": false,
+          },
+        ],
+      },
+      "page": 1,
+      "questionId": "203",
+      "rawType": 7,
+      "required": false,
+      "title": "Which days?",
+      "type": "checkbox_grid",
+    },
+    {
+      "date": {
+        "includeTime": false,
+        "includeYear": true,
+      },
+      "description": undefined,
+      "entryId": "2040",
+      "page": 2,
+      "questionId": "204",
+      "rawType": 9,
+      "required": true,
+      "title": "Arrival date",
+      "type": "date",
+    },
+    {
+      "description": undefined,
+      "entryId": "2050",
+      "page": 2,
+      "questionId": "205",
+      "rawType": 10,
+      "required": false,
+      "time": {
+        "duration": false,
+      },
+      "title": "Arrival time",
+      "type": "time",
+    },
+    {
+      "description": undefined,
+      "entryId": "2060",
+      "needsHuman": true,
+      "page": 2,
+      "questionId": "206",
+      "rawType": 13,
+      "required": false,
+      "title": "Upload ticket",
+      "type": "file_upload",
+    },
+    {
+      "description": undefined,
+      "entryId": "2070",
+      "options": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+      ],
+      "page": 2,
+      "questionId": "207",
+      "rawType": 18,
+      "required": false,
+      "scale": {
+        "max": 5,
+        "maxLabel": undefined,
+        "min": 1,
+        "minLabel": undefined,
+      },
+      "title": "Rate us",
+      "type": "rating",
+    },
+    {
+      "description": undefined,
+      "entryId": "2080",
+      "needsHuman": true,
+      "page": 2,
+      "questionId": "208",
+      "rawType": 99,
+      "required": false,
+      "title": "Mystery widget",
+      "type": "unknown",
+    },
+  ],
+  "requiresSignIn": false,
+  "title": "Handmade Multipage Form",
+  "warnings": [
+    "Question "Mystery widget" has unknown type 99; it is listed as "unknown" and can't be filled automatically.",
+  ],
+}
+`;

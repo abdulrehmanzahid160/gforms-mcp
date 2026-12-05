@@ -1,0 +1,8 @@
+{
+  "full_name": "Jane Example",
+  "registration_number": "FA21-BCS-000",
+  "section": "B",
+  "email": "jane.example@example.com",
+  "phone": "+1 555 0100",
+  "notes": "Free-form context for the assistant, e.g. 'I am in the morning shift; prefer short answers.' Keys are free-form: add whatever fields you fill often."
+}

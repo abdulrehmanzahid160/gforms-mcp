@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+
+# Personal data must never be committed. gforms-mcp stores these in the OS
+# config dir, but guard against copies dropped into the repo by accident.
+profile.json
+!profile.example.json
+browser-profile/
+submit-log.json
+gforms-mcp-drafts/
+.env
