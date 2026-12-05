@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Mock form page 2</title></head>
+<body>
+<form>
+  <div data-params='%.@.[5,"Meal",null,3,[[15]]]'>
+    <div role="heading">Meal</div>
+    <div role="listbox" data-options='["Veg","Fish"]'>Choose</div>
+  </div>
+  <div data-params='%.@.[6,"Rate",null,7,[[16]]]'>
+    <div role="heading">Rate</div>
+    <div role="radiogroup" aria-label="Morning">
+      <div role="radio" data-value="Bad" aria-checked="false" aria-disabled="true">Bad</div>
+      <div role="radio" data-value="Good" aria-checked="false" aria-disabled="true">Good</div>
+    </div>
+  </div>
+  <div data-params='%.@.[7,"Day",null,9,[[17]]]'>
+    <input type="date">
+  </div>
+  <div data-params='%.@.[8,"Time",null,10,[[18]]]'>
+    <input type="text" aria-label="Hour">
+    <input type="text" aria-label="Minute">
+    <div role="listbox" data-options='["AM","PM"]'>AM</div>
+  </div>
+  <div role="alert"></div>
+  <div role="button" id="submit" data-href="done.html">Submit</div>
+</form>
+<script>
+  if (location.search.includes("reject")) document.getElementById("submit").dataset.error = "This is a required question";
+</script>
+<script src="mock.js"></script>
+</body>
+</html>

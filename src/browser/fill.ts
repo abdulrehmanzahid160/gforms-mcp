@@ -48,6 +48,7 @@ export interface FillResult {
 
 const OTHER = "__other_option__";
 const STEP_TIMEOUT = 15_000;
+const SUBMIT_TIMEOUT = 30_000;
 
 /** CSS attribute-value string literal. */
 const css = (s: string) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
@@ -136,50 +137,62 @@ export async function submitPreparedPage(
   page: Page,
 ): Promise<{ ok: true; message: string } | { ok: false; reason: string }> {
   const submit = page.getByRole("button", { name: "Submit", exact: true });
-  if ((await submit.count()) === 0)
+  if ((await submit.count()) === 0) {
     return { ok: false, reason: "The Submit button is no longer on the page." };
-  const navigated = page
-    .waitForURL(/\/formResponse/, { timeout: 30_000, waitUntil: "domcontentloaded" })
-    .then(() => true)
-    .catch(() => false);
-  await submit.first().click();
-  if (!(await navigated)) {
-    const errs = await page
-      .locator('[role="alert"]')
-      .allInnerTexts()
-      .catch(() => []);
-    const reasons = errs.map((e) => e.trim()).filter(Boolean);
+  }
+  // Don't rely on the URL: after "Next" on a multi-page form it already ends in
+  // /formResponse. Instead, wait for a new document without question containers
+  // (the confirmation page), or for validation errors on the current one.
+  let navigated = false;
+  const onNav = (frame: { parentFrame(): unknown }) => {
+    if (!frame.parentFrame()) navigated = true;
+  };
+  page.on("framenavigated", onNav);
+  try {
+    await submit.first().click();
+    const deadline = Date.now() + SUBMIT_TIMEOUT;
+    while (Date.now() < deadline) {
+      await page.waitForTimeout(300);
+      const state = await page
+        .evaluate(() => {
+          if (document.readyState === "loading") return "loading";
+          const hasQuestions = !!document.querySelector('[data-params^="%.@.["]');
+          const errors = [...document.querySelectorAll('[role="alert"]')]
+            .map((a) => a.textContent?.trim() ?? "")
+            .filter(Boolean);
+          return hasQuestions ? (errors.length ? `errors:${errors.join("; ")}` : "form") : "done";
+        })
+        .catch(() => "loading"); // execution context replaced mid-navigation
+      if (state === "done" && navigated) {
+        return { ok: true, message: await confirmationText(page) };
+      }
+      if (state.startsWith("errors:") && !navigated) {
+        return { ok: false, reason: `Google rejected the response: ${state.slice(7)}` };
+      }
+    }
     return {
       ok: false,
-      reason:
-        reasons.length > 0
-          ? `Google rejected the response: ${reasons.join("; ")}`
-          : "No confirmation page appeared after clicking Submit.",
+      reason: navigated
+        ? "The page changed but no confirmation appeared. Check the form before trying again."
+        : "Nothing happened after clicking Submit.",
     };
+  } finally {
+    page.off("framenavigated", onNav);
   }
-  // The confirmation page has no form inputs and a "Submit another response" link.
-  const stillForm = await page.locator('[data-params^="%.@.["]').count();
-  if (stillForm > 0) {
-    const errs = await page
-      .locator('[role="alert"]')
-      .allInnerTexts()
-      .catch(() => []);
-    return {
-      ok: false,
-      reason:
-        `The form came back instead of a confirmation. ${errs.filter((e) => e.trim()).join("; ")}`.trim(),
-    };
-  }
-  return { ok: true, message: await confirmationText(page) };
 }
 
 async function confirmationText(page: Page): Promise<string> {
   const text = await page
-    .locator('[role="heading"], .vHW8K')
-    .allInnerTexts()
+    .evaluate(() => {
+      // The confirmation page shows the form title as a heading, then the message.
+      const headings = [...document.querySelectorAll('[role="heading"]')].map(
+        (h) => h.textContent?.trim() ?? "",
+      );
+      const message = document.querySelector(".vHW8K")?.textContent?.trim();
+      return [message, ...headings].filter(Boolean) as string[];
+    })
     .catch(() => [] as string[]);
-  const body = text.map((t) => t.trim()).filter(Boolean);
-  return body.length > 0 ? body.join(" — ") : "Your response has been recorded.";
+  return text.length > 0 ? [...new Set(text)].join(" — ") : "Your response has been recorded.";
 }
 
 // ---------------------------------------------------------------------------

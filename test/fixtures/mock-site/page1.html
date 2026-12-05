@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Mock form page 1</title></head>
+<body>
+<form>
+  <div data-params='%.@.[1,"Name",null,0,[[11]]]'>
+    <div role="heading">Name</div>
+    <input type="text" disabled>
+    <div role="alert"></div>
+  </div>
+  <div data-params='%.@.[2,"Pick one",null,2,[[12]]]'>
+    <div role="heading">Pick one</div>
+    <div role="radiogroup">
+      <div role="radio" data-value="A" aria-checked="false" aria-disabled="true">A</div>
+      <div role="radio" data-value="B" aria-checked="false" aria-disabled="true">B</div>
+      <div role="radio" data-value="__other_option__" aria-checked="false" aria-disabled="true">Other:</div>
+      <input type="text" aria-label="Other response" disabled>
+    </div>
+  </div>
+  <div data-params='%.@.[3,"Pick many",null,4,[[13]]]'>
+    <div role="heading">Pick many</div>
+    <div role="list">
+      <div role="checkbox" data-answer-value="X" aria-checked="false" aria-disabled="true">X</div>
+      <div role="checkbox" data-answer-value="Y" aria-checked="false" aria-disabled="true">Y</div>
+    </div>
+  </div>
+  <div data-params='%.@.[4,"About",null,1,[[14]]]'>
+    <textarea aria-label="Your answer" disabled></textarea>
+  </div>
+  <div role="alert"></div>
+  <div role="button" data-href="page2.html">Next</div>
+</form>
+<script src="mock.js"></script>
+</body>
+</html>
