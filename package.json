@@ -2,7 +2,24 @@
   "name": "gforms-mcp",
   "version": "0.1.0",
   "description": "MCP server that lets your AI assistant fill Google Forms for you, with a preview and explicit human approval before anything is submitted.",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "google-forms",
+    "automation",
+    "claude",
+    "playwright"
+  ],
+  "homepage": "https://github.com/abdulrehmanzahid160/gforms-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/abdulrehmanzahid160/gforms-mcp/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abdulrehmanzahid160/gforms-mcp.git"
+  },
   "license": "MIT",
+  "author": "Abdul Rehman",
   "type": "module",
   "bin": {
     "gforms-mcp": "dist/cli.js"
@@ -17,14 +34,6 @@
   "engines": {
     "node": ">=20"
   },
-  "keywords": [
-    "mcp",
-    "model-context-protocol",
-    "google-forms",
-    "automation",
-    "claude",
-    "playwright"
-  ],
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
@@ -35,8 +44,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "npm run lint && npm run typecheck && npm test",
-    "live-check": "node --experimental-strip-types scripts/live-check.ts",
-    "prepublishOnly": "npm run check && npm run build"
+    "prepublishOnly": "npm run check && npm run build",
+    "test:live": "vitest run --config vitest.live.config.ts",
+    "smoke": "npm run build && node scripts/smoke.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

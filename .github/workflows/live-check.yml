@@ -1,0 +1,70 @@
+name: Live format check
+
+# Google's form page format is undocumented and can change without notice.
+# Every day, fetch the public test form and parse it. If that fails, open (or
+# update) an issue so the parser gets fixed before users notice.
+#
+# Setup: Settings → Secrets and variables → Actions → Variables →
+#   GFORMS_LIVE_FORM_URL = <public all-question-types test form, no file upload>
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      - name: Parse the live test form
+        if: ${{ vars.GFORMS_LIVE_FORM_URL != '' }}
+        env:
+          GFORMS_LIVE_FORM_URL: ${{ vars.GFORMS_LIVE_FORM_URL }}
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run test:live 2>&1 | tee live.log
+
+      - name: Skip notice
+        if: ${{ vars.GFORMS_LIVE_FORM_URL == '' }}
+        run: echo "::notice::GFORMS_LIVE_FORM_URL is not set; live check skipped."
+
+      - name: Open or update an issue
+        if: ${{ failure() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        shell: bash
+        run: |
+          gh label create live-check --color B60205 --description "Daily live format check" --force
+          {
+            echo "The daily live check could not parse the public test form. Google may have changed the Forms page format."
+            echo
+            echo "Run: $RUN_URL"
+            echo
+            echo '<details><summary>Log tail</summary>'
+            echo
+            echo '```'
+            tail -n 60 live.log 2>/dev/null || echo "(no log)"
+            echo '```'
+            echo '</details>'
+            echo
+            echo "Start with src/form/parse.ts and src/form/typeIds.ts; see CONTRIBUTING.md."
+          } > body.md
+          existing=$(gh issue list --state open --label live-check --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file body.md
+          else
+            gh issue create --title "Live check failed: Google Forms format may have changed" --label live-check --body-file body.md
+          fi
