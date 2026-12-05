@@ -60,6 +60,7 @@ export async function submitFast(draft: FastDraft): Promise<SubmitOutcome> {
   const body = new URLSearchParams(draft.body);
   body.set("submissionTimestamp", String(Date.now()));
   let res: Response;
+  let html: string;
   try {
     res = await fetch(formResponseUrl(draft.formId), {
       method: "POST",
@@ -72,13 +73,14 @@ export async function submitFast(draft: FastDraft): Promise<SubmitOutcome> {
       body,
       signal: AbortSignal.timeout(30_000),
     });
+    // Reading the body can also time out; it's still "after sending".
+    html = await res.text();
   } catch (err) {
     return {
       ok: false,
       reason: `Network error while submitting: ${(err as Error).message}. The response may or may not have been recorded. Check the form before trying again.`,
     };
   }
-  const html = await res.text();
   return interpretSubmitResponse(res.status, res.url, html, draft.confirmationMessage);
 }
 

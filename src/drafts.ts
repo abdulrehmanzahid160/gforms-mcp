@@ -26,8 +26,12 @@ export interface BrowserDraft extends DraftBase {
   mode: "browser";
   /** The live page, stopped on the last page right before Submit. */
   page: Page;
+  /** Whether the page is in a visible window (a person can take over). */
+  visible: boolean;
   /** A person must finish this one in the browser window; it can't be confirmed. */
   needsHuman: boolean;
+  /** Text expected on the confirmation page, if the form has a custom one. */
+  confirmationMessage?: string;
 }
 
 export type Draft = FastDraft | BrowserDraft;
@@ -136,11 +140,12 @@ export class DraftStore {
 
 /**
  * Deletes the draft's screenshots and closes its page. Never throws.
- * On expiry, a needs-human window stays open: the user may be mid-way through it.
+ * On expiry, a visible needs-human window stays open: the user may be mid-way through it.
  */
 export async function disposeDraft(draft: Draft, why: "expired" | "done" = "done"): Promise<void> {
   await Promise.all(draft.screenshotPaths.map((p) => rm(p, { force: true }).catch(() => {})));
-  const keepWindow = why === "expired" && draft.mode === "browser" && draft.needsHuman;
+  const keepWindow =
+    why === "expired" && draft.mode === "browser" && draft.needsHuman && draft.visible;
   if (draft.mode === "browser" && !keepWindow && !draft.page.isClosed()) {
     await draft.page.close().catch(() => {});
   }

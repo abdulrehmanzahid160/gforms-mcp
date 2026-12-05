@@ -83,7 +83,10 @@ export interface Question {
   date?: DateInfo;
   time?: TimeInfo;
   validation?: TextValidation;
-  /** Option label → where the form goes if that option is picked ("Go to section based on answer"). */
+  /**
+   * Option label → where the form goes if that option is picked ("Go to section based on answer").
+   * The "Other:" option, if it branches, is keyed "__other_option__".
+   */
   branching?: Record<string, Navigation>;
   /** 0-based page (section) index. */
   page: number;

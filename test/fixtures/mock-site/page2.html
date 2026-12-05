@@ -27,6 +27,7 @@
 </form>
 <script>
   if (location.search.includes("reject")) document.getElementById("submit").dataset.error = "This is a required question";
+  if (location.search.includes("elsewhere")) document.getElementById("submit").dataset.href = "elsewhere.html";
 </script>
 <script src="mock.js"></script>
 </body>

@@ -310,6 +310,7 @@ function resolveGrid(q: Question, value: AnswerValue, warnings: string[]): Resol
   const map = value as Record<string, string | string[]>;
   const rows: { entryId: string; label: string; columns: string[] }[] = [];
   const rowLabels = grid.rows.map((r) => r.label);
+  const seenRows = new Set<string>();
   for (const [rawRow, rawCols] of Object.entries(map)) {
     const label = matchOption(q, rowLabels, rawRow, warnings);
     const row = grid.rows.find((r) => r.label === label);
@@ -318,6 +319,10 @@ function resolveGrid(q: Question, value: AnswerValue, warnings: string[]): Resol
         `"${rawRow}" is not a row. Rows: ${rowLabels.map((r) => JSON.stringify(r)).join(", ")}.`,
       );
     }
+    if (seenRows.has(row.entryId)) {
+      throw new AnswerError(`Row "${row.label}" is answered more than once.`);
+    }
+    seenRows.add(row.entryId);
     const cols: string[] = typeof rawCols === "string" ? [rawCols] : rawCols;
     if (!grid.multiPerRow && cols.length > 1) {
       throw new AnswerError(`Row "${row.label}" accepts only one column.`);

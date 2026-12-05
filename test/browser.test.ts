@@ -14,7 +14,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { validateAnswers } from "../src/answers/validate.js";
 import { findBrowser } from "../src/browser/chrome.js";
 import { fillForm, submitPreparedPage } from "../src/browser/fill.js";
+import { BrowserManager } from "../src/browser/manager.js";
 import type { NormalizedForm } from "../src/form/types.js";
+import { getPaths } from "../src/paths.js";
 
 const site = (file: string) =>
   pathToFileURL(join(import.meta.dirname, "fixtures", "mock-site", file)).toString();
@@ -220,7 +222,7 @@ describe.skipIf(!executable)("browser filling (mock Google Forms DOM)", () => {
     const res = await submitPreparedPage(page);
     expect(res).toEqual({
       ok: false,
-      reason: "Google rejected the response: This is a required question",
+      reason: "Google rejected the response: This is a required question. Nothing was recorded.",
     });
   });
 
@@ -256,5 +258,90 @@ describe.skipIf(!executable)("browser filling (mock Google Forms DOM)", () => {
     expect(res.status).toBe("needs_human");
     expect(res.humanInstructions).toMatch(/"Upload" \(file upload\)/);
     expect(page.url()).toContain("page1.html"); // stopped there; nothing advanced
+  });
+  it("never reports success for a page that isn't a confirmation", {
+    timeout: 60_000,
+  }, async () => {
+    await page.goto(`${site("page2.html")}?elsewhere=1`);
+    await page.waitForTimeout(600);
+    const res = await submitPreparedPage(page);
+    expect(res.ok).toBe(false);
+    expect(res).toMatchObject({
+      reason: expect.stringMatching(/may or may not have been recorded/),
+    });
+  });
+
+  it("clears progress Google restored from an earlier attempt", { timeout: 30_000 }, async () => {
+    const onePage: NormalizedForm = {
+      ...form,
+      pageCount: 1,
+      pages: [{ index: 0, next: { type: "submit" } }],
+      questions: form.questions
+        .filter((q) => q.page === 0)
+        .map((q) => (q.questionId === "2" ? { ...q, required: false } : q)),
+    };
+    const validation = validateAnswers(onePage, [
+      { questionId: "1", value: "Ada" },
+      { questionId: "3", value: ["Y"] },
+    ]);
+    await fillForm(page, {
+      form: onePage,
+      validation,
+      viewUrl: `${site("page1.html")}?prefill=1`,
+      screenshotDir: shots,
+      draftId: "t4",
+    }).catch(() => {}); // page1 has Next, not Submit; we only care about the page state
+    expect(await page.locator('[data-answer-value="X"]').getAttribute("aria-checked")).toBe(
+      "false",
+    );
+    expect(await page.locator('[data-answer-value="Y"]').getAttribute("aria-checked")).toBe("true");
+    expect(await page.locator("textarea").inputValue()).toBe("");
+    expect(await page.locator('[role="radio"][aria-checked="true"]').count()).toBe(0);
+  });
+
+  it("follows the live form when branching can't be predicted", { timeout: 60_000 }, async () => {
+    const unpredictable: NormalizedForm = {
+      ...form,
+      pages: [
+        { index: 0, next: { type: "unknown", raw: -99 } },
+        { index: 1, next: { type: "submit" } },
+      ],
+    };
+    const validation = validateAnswers(unpredictable, [
+      { questionId: "1", value: "Ada" },
+      { questionId: "2", value: "A" },
+      { questionId: "5", value: "Veg" },
+    ]);
+    expect(validation.navigationUnknown).toBe(true);
+    expect(validation.pageHistory).toEqual([0]);
+    const res = await fillForm(page, {
+      form: unpredictable,
+      validation,
+      viewUrl: site("page1.html"),
+      screenshotDir: shots,
+      draftId: "t5",
+    });
+    expect(res.status).toBe("ready");
+    expect(res.pagesFilled).toEqual([0, 1]);
+    expect(await page.locator('[role="listbox"]').first().getAttribute("data-selected")).toBe(
+      "Veg",
+    );
+  });
+});
+
+describe.skipIf(!executable)("BrowserManager", () => {
+  it("refuses to hand a person an invisible window", { timeout: 60_000 }, async () => {
+    const home = mkdtempSync(join(tmpdir(), "gforms-mcp-mgr-"));
+    const manager = new BrowserManager(getPaths({ GFORMS_MCP_HOME: home }), 60_000);
+    try {
+      const busy = await manager.newPage({ visible: false });
+      await expect(manager.newPage({ visible: true })).rejects.toThrow(
+        /headless browser session is busy/,
+      );
+      await busy.close();
+    } finally {
+      await manager.close();
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 });

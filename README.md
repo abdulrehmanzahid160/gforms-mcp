@@ -223,6 +223,10 @@ npm run check      # Biome lint + tsc + vitest
 npm run build      # dist/cli.js
 npm run smoke      # stdio smoke test: stdout must stay pure JSON-RPC
 GFORMS_LIVE_FORM_URL=https://forms.gle/… npm run test:live
+
+# End-to-end on a form you own: sample answers, preview + screenshots, then cancel.
+# Add --submit to send ONE real response, --mode browser to force browser mode.
+node scripts/try-form.mjs https://forms.gle/… --mode browser
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), especially if Google changed something and a question type broke.

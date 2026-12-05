@@ -80,6 +80,12 @@ describe("SubmitLog", () => {
     expect(await log.recent("f")).toBeUndefined();
   });
 
+  it("keeps every entry when records happen concurrently", async () => {
+    const log = new SubmitLog(join(dir, "submit-log.json"));
+    await Promise.all(Array.from({ length: 20 }, (_, i) => log.record(`f${i}`)));
+    expect((await log.entries()).map((e) => e.formId).sort()).toHaveLength(20);
+  });
+
   it("tolerates a corrupt file", async () => {
     const logFile = join(dir, "submit-log.json");
     writeFileSync(logFile, "{not json");

@@ -1,6 +1,19 @@
 // Minimal imitation of Google Forms' client behaviour, for offline browser tests.
 // Controls start disabled and "hydrate" after a delay, like the real page.
+// ?prefill=1 imitates Google restoring saved progress from an earlier attempt.
+if (location.search.includes("prefill")) {
+  for (const sel of ['[data-answer-value="X"]', '[role="radio"][data-value="B"]']) {
+    document.querySelector(sel)?.setAttribute("aria-checked", "true");
+  }
+  const about = document.querySelector("textarea");
+  if (about) about.value = "left over from last time";
+}
 setTimeout(() => {
+  for (const clear of document.querySelectorAll('[role="button"][data-clear]')) {
+    clear.addEventListener("click", () => {
+      for (const r of clear.parentElement.querySelectorAll('[role="radio"]')) r.setAttribute("aria-checked", "false");
+    });
+  }
   for (const el of document.querySelectorAll("[aria-disabled]")) el.setAttribute("aria-disabled", "false");
   for (const el of document.querySelectorAll("input[disabled], textarea[disabled]")) el.disabled = false;
 

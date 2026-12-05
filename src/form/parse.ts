@@ -90,6 +90,9 @@ const VALIDATION = {
 // Extraction from HTML
 // ---------------------------------------------------------------------------
 
+/** Key under which the "Other:" option's go-to-section is stored in `Question.branching`. */
+export const OTHER_BRANCH_KEY = "__other_option__";
+
 export class FormParseError extends Error {
   override name = "FormParseError";
 }
@@ -363,13 +366,11 @@ function readOptions(
   let allowsOther = false;
   let branching: Record<string, Navigation> | undefined;
   for (const o of arr(raw) ?? []) {
-    if (num(at(o, OPTION.IS_OTHER)) === 1) {
-      allowsOther = true;
-      continue;
-    }
-    const label = str(at(o, OPTION.LABEL));
+    const isOther = num(at(o, OPTION.IS_OTHER)) === 1;
+    const label = isOther ? OTHER_BRANCH_KEY : str(at(o, OPTION.LABEL));
     if (label === undefined) continue;
-    options.push(label);
+    if (isOther) allowsOther = true;
+    else options.push(label);
     const goTo = at(o, OPTION.GO_TO);
     if (goTo !== null && goTo !== undefined) {
       branching ??= {};

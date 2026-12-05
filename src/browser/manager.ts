@@ -71,8 +71,10 @@ export class BrowserManager {
     if (this.current) {
       if (!visible || !this.current.headless) return this.current;
       if (this.openPages.size > 0) {
-        log.warn("A headless browser is busy; continuing headless.");
-        return this.current;
+        // Handing a person an invisible window would strand the draft (and lock the profile).
+        throw new BrowserUnavailableError(
+          "A visible browser window is needed, but a headless browser session is busy with another draft. Confirm or cancel the other draft, then try again.",
+        );
       }
       await this.close(); // relaunch visible
     }

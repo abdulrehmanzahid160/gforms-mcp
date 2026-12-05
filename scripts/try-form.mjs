@@ -67,7 +67,7 @@ function sampleAnswers(form) {
     let value;
     switch (q.type) {
       case "short_text":
-        value = /mail/i.test(q.title)
+        value = /\be-?mail\b/i.test(q.title)
           ? "test@example.com"
           : /phone|mobile|cell/i.test(q.title)
             ? "5550100"

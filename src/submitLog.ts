@@ -47,10 +47,20 @@ export class SubmitLog {
       .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
   }
 
-  async record(formId: string): Promise<void> {
+  /** Serializes read-modify-write cycles so concurrent confirms don't lose entries. */
+  private queue: Promise<void> = Promise.resolve();
+
+  record(formId: string): Promise<void> {
+    const at = new Date(this.now()).toISOString();
+    const run = this.queue.then(() => this.append({ formId, at }));
+    this.queue = run.catch(() => {});
+    return run;
+  }
+
+  private async append(entry: SubmitLogEntry): Promise<void> {
     const cutoff = this.now() - RETENTION_MS;
     const kept = (await this.entries()).filter((e) => Date.parse(e.at) >= cutoff);
-    kept.push({ formId, at: new Date(this.now()).toISOString() });
+    kept.push(entry);
     await mkdir(dirname(this.path), { recursive: true });
     const tmp = `${this.path}.${randomUUID()}.tmp`;
     await writeFile(tmp, `${JSON.stringify(kept, null, 2)}\n`, { mode: 0o600 });

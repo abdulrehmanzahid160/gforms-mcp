@@ -3,7 +3,7 @@ import { buildPayload } from "../src/answers/payload.js";
 import { displayValue } from "../src/answers/resolved.js";
 import { renderSummary } from "../src/answers/summary.js";
 import { validateAnswers } from "../src/answers/validate.js";
-import { parseFormHtml } from "../src/form/parse.js";
+import { normalizeForm, parseFormHtml } from "../src/form/parse.js";
 import { fixture } from "./helpers.js";
 
 const basic = parseFormHtml(fixture("handmade-basic.html"));
@@ -189,6 +189,67 @@ describe("validateAnswers: sections and branching", () => {
     expect(md).toContain("| **Page 3: Logistics** | |");
     expect(md).not.toContain("Page 2");
     expect(md).toContain("| Upload ticket | _(you fill this in the browser)_ |");
+  });
+});
+
+describe("review regressions", () => {
+  it("follows go-to-section on the Other option", () => {
+    const data = [
+      null,
+      [
+        null,
+        [
+          [
+            1,
+            "Q1",
+            null,
+            2,
+            [
+              [
+                10,
+                [
+                  ["A", null, 900, null, 0],
+                  ["", null, 901, null, 1],
+                ],
+                1,
+              ],
+            ],
+          ],
+          [900, "S2", null, 8, null, null],
+          [2, "Q2", null, 0, [[20, null, 1]]],
+          [901, "S3", null, 8, null, -3],
+          [3, "Q3", null, 0, [[30, null, 1]]],
+        ],
+      ],
+    ];
+    const f = normalizeForm(data, { formIdHint: "x" });
+    expect(f.questions[0]?.branching).toEqual({
+      A: { type: "page", page: 1 },
+      __other_option__: { type: "page", page: 2 },
+    });
+    const r = validateAnswers(f, [
+      { questionId: "1", value: { other: "zzz" } },
+      { questionId: "3", value: "x" },
+    ]);
+    expect(r.errors).toEqual([]);
+    expect(r.pageHistory).toEqual([0, 2]);
+  });
+
+  it("rejects a grid row answered twice (case-insensitive keys)", () => {
+    const r = validateAnswers(multi, [
+      { questionId: "202", value: { Morning: "Good", morning: "Bad" } },
+    ]);
+    expect(messages(r)).toMatch(/answered more than once/);
+  });
+
+  it("marks answers on pages a needs-human draft didn't fill", () => {
+    const r = validateAnswers(multi, [
+      { questionId: "200", value: "Yes" },
+      { questionId: "204", value: "2026-12-24" },
+    ]);
+    const md = renderSummary(multi, r, { filledPages: [0] });
+    expect(md).toContain("2026-12-24 _(not filled: enter it in the browser)_");
+    expect(md).toContain("| Attending? * | Yes |");
   });
 });
 

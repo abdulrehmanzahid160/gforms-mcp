@@ -1,3 +1,4 @@
+import { OTHER_BRANCH_KEY } from "../form/parse.js";
 import type { Navigation, NormalizedForm } from "../form/types.js";
 import type { ResolvedAnswer } from "./resolved.js";
 
@@ -29,10 +30,14 @@ export function computePath(form: NormalizedForm, answers: ResolvedAnswer[]): Pa
     for (const q of form.questions) {
       if (q.page !== page || !q.branching) continue;
       const a = byId.get(q.questionId);
-      if (a?.value.kind === "choice") {
-        const target = q.branching[a.value.choice];
-        if (target) nav = target;
-      }
+      const key =
+        a?.value.kind === "choice"
+          ? a.value.choice
+          : a?.value.kind === "other"
+            ? OTHER_BRANCH_KEY
+            : undefined;
+      const target = key !== undefined ? q.branching[key] : undefined;
+      if (target) nav = target;
     }
 
     switch (nav.type) {

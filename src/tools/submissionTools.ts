@@ -11,7 +11,13 @@ import { DRAFT_REASON_TEXT, type Draft, disposeDraft } from "../drafts.js";
 import { loadForm } from "../form/loadForm.js";
 import { log } from "../log.js";
 import { duplicateWarning } from "../submitLog.js";
-import { chooseMode, type ModeChoice, prepareFast, submitFast } from "./fastMode.js";
+import {
+  chooseMode,
+  type ModeChoice,
+  prepareFast,
+  type SubmitOutcome,
+  submitFast,
+} from "./fastMode.js";
 import { errorFrom, errorResult, jsonResult } from "./result.js";
 
 export function registerSubmissionTools(server: McpServer, ctx: ServerContext): void {
@@ -152,7 +158,9 @@ async function prepare(
     formId: form.formId,
     formTitle: form.title,
     page,
+    visible,
     needsHuman: false,
+    confirmationMessage: form.confirmationMessage,
     screenshotPaths: [],
   });
   try {
@@ -164,6 +172,13 @@ async function prepare(
       draftId: placeholder.id,
     });
     placeholder.screenshotPaths = filled.screenshots.map((s) => s.path);
+    if (filled.status === "needs_human" && !visible) {
+      // e.g. a CAPTCHA found while running headless: there's no window to hand over.
+      await ctx.drafts.cancel(placeholder.id);
+      return errorResult(
+        `${filled.humanInstructions ?? "This form needs a person to finish it."} No window is visible because GFORMS_MCP_HEADLESS=1 is set; unset it and prepare again.`,
+      );
+    }
     if (placeholder.mode === "browser") placeholder.needsHuman = filled.status === "needs_human";
     warnings.push(...filled.warnings);
     const images = await Promise.all(
@@ -173,10 +188,14 @@ async function prepare(
         mimeType: "image/jpeg",
       })),
     );
+    const previewSummary =
+      filled.status === "needs_human"
+        ? renderSummary(form, validation, { filledPages: filled.pagesFilled })
+        : summary;
     return draftResult(
       placeholder,
       filled.status,
-      summary,
+      previewSummary,
       warnings,
       images,
       choice.reason,
@@ -233,41 +252,57 @@ async function confirm(ctx: ServerContext, draftId: string): Promise<CallToolRes
   }
 
   const dup = duplicateWarning(await ctx.submitLog.recent(draft.formId));
+  let result: SubmitOutcome;
   try {
-    const result =
-      draft.mode === "fast"
-        ? await submitFast(draft)
-        : draft.page.isClosed()
-          ? { ok: false as const, reason: "The browser window for this draft was closed." }
-          : await submitPreparedPage(draft.page);
-
-    if (!result.ok) {
-      return {
-        isError: true,
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify(
-              {
-                status: "failed",
-                reason: result.reason,
-                note: "Not retried automatically. Check the reason, then prepare a new draft if appropriate.",
-              },
-              null,
-              2,
-            ),
-          },
-        ],
+    if (draft.mode === "fast") {
+      result = await submitFast(draft);
+    } else if (draft.page.isClosed()) {
+      result = {
+        ok: false,
+        reason: "The browser window for this draft was closed. Nothing was sent.",
       };
+    } else {
+      result = await submitPreparedPage(draft.page, draft.confirmationMessage);
     }
-    await ctx.submitLog.record(draft.formId);
-    return jsonResult({
-      status: "submitted",
-      form: draft.formTitle,
-      confirmation: result.message,
-      ...(dup ? { warning: dup } : {}),
-    });
+  } catch (err) {
+    // Anything thrown after the request may have left: never claim it wasn't sent.
+    result = {
+      ok: false,
+      reason: `${(err as Error).message}. The response may or may not have been recorded. Check the form before trying again.`,
+    };
   } finally {
     await disposeDraft(draft);
   }
+
+  if (!result.ok) {
+    return {
+      isError: true,
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify(
+            {
+              status: "failed",
+              reason: result.reason,
+              note: "Not retried automatically. Tell the user the reason before preparing a new draft.",
+            },
+            null,
+            2,
+          ),
+        },
+      ],
+    };
+  }
+  // Google accepted it. Logging is best-effort and must never turn success into an error.
+  try {
+    await ctx.submitLog.record(draft.formId);
+  } catch (err) {
+    log.warn(`could not update the submit log: ${(err as Error).message}`);
+  }
+  return jsonResult({
+    status: "submitted",
+    form: draft.formTitle,
+    confirmation: result.message,
+    ...(dup ? { warning: dup } : {}),
+  });
 }
