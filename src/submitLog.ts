@@ -74,6 +74,12 @@ export function duplicateWarning(
 ): string | undefined {
   if (!entry) return undefined;
   const hours = Math.max(0, (now - Date.parse(entry.at)) / 3_600_000);
-  const ago = hours < 1 ? `${Math.round(hours * 60)} minutes` : `${hours.toFixed(1)} hours`;
+  const minutes = Math.round(hours * 60);
+  const ago =
+    hours >= 1
+      ? `${hours.toFixed(1)} hours`
+      : minutes < 1
+        ? "less than a minute"
+        : `${minutes} minute${minutes === 1 ? "" : "s"}`;
   return `gforms-mcp already submitted this form ${ago} ago. Make sure the user really wants another response.`;
 }
