@@ -157,6 +157,87 @@ describe("handmade-multipage", () => {
   });
 });
 
+/**
+ * The real public test form (built by scripts/create-test-form.gs), saved with
+ * `node scripts/dump-form.mjs <url> --save test/fixtures/all-types.html`.
+ */
+describe("all-types (real test form, 2026-12)", () => {
+  const form = parseFormHtml(fixture("all-types.html"));
+  const q = (title: string) => byTitle(form.questions, title);
+
+  it("matches snapshot", () => {
+    expect(form).toMatchSnapshot();
+  });
+
+  it("parses every question type without warnings", () => {
+    expect(form.warnings).toEqual([]);
+    expect(form.questions.map((x) => x.type).sort()).toEqual(
+      [
+        "checkbox_grid",
+        "checkboxes",
+        "date",
+        "date",
+        "dropdown",
+        "linear_scale",
+        "multiple_choice",
+        "multiple_choice",
+        "multiple_choice_grid",
+        "paragraph",
+        "rating",
+        "short_text",
+        "short_text",
+        "short_text",
+        "short_text",
+        "time",
+        "time",
+      ].sort(),
+    );
+    expect(form.emailCollection).toBe("respondent_input");
+    expect(form.requiresSignIn).toBe(false);
+    expect(form.pageCount).toBe(3);
+  });
+
+  it("reads regex 'Matches' (301) as a full match", () => {
+    expect(q("Phone").validation).toEqual({
+      message: "Enter 10 digits.",
+      pattern: "^[0-9]{10}$",
+      patternMode: "full",
+    });
+  });
+
+  it("reads grids, dates, times and rating", () => {
+    expect(q("Rate sessions").grid?.multiPerRow).toBe(false);
+    expect(q("Available days")).toMatchObject({
+      type: "checkbox_grid",
+      grid: { columns: ["Mon", "Tue", "Wed"], multiPerRow: true },
+    });
+    expect(q("Birthday").date).toEqual({ includeTime: false, includeYear: true });
+    expect(q("Appointment").date).toEqual({ includeTime: true, includeYear: true });
+    expect(q("Arrival time").time).toEqual({ duration: false });
+    expect(q("Duration").time).toEqual({ duration: true });
+    expect(q("Rate us").scale).toMatchObject({ min: 1, max: 5 });
+    expect(q("City")).toMatchObject({
+      type: "dropdown",
+      options: ["Lahore", "Karachi", "Islamabad"],
+    });
+  });
+
+  it("reads Other options and section branching", () => {
+    expect(q("Favourite season").allowsOther).toBe(true);
+    expect(q("Interests").allowsOther).toBe(true);
+    expect(q("Section").branching).toEqual({
+      A: { type: "next" },
+      B: { type: "page", page: 1 },
+      C: { type: "page", page: 2 },
+    });
+    expect(form.pages.map((p) => p.next)).toEqual([
+      { type: "next" },
+      { type: "submit" },
+      { type: "submit" },
+    ]);
+  });
+});
+
 describe("normalizeForm robustness", () => {
   it("throws when the form body is missing", () => {
     expect(() => normalizeForm([null, null])).toThrow(FormParseError);

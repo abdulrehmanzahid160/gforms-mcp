@@ -20,7 +20,22 @@
   <div data-params='%.@.[8,"Time",null,10,[[18]]]'>
     <input type="text" aria-label="Hour">
     <input type="text" aria-label="Minute">
-    <div role="listbox" data-options='["AM","PM"]'>AM</div>
+    <div role="listbox" aria-label="AM or PM" data-options='["AM","PM"]'><div role="option" data-value="AM" aria-selected="true">AM</div></div>
+  </div>
+  <!-- Checkbox grid as Google renders it (2026-12): unlabelled row groups, cells keyed by
+       data-field-id (row entry id) + data-answer-value, plus unlabelled small-screen duplicates. -->
+  <div data-params='%.@.[9,"Days",null,7,[[19]]]'>
+    <div role="heading">Days</div>
+    <div role="group">
+      <div role="checkbox" aria-label="Mon, response for Week 1" data-answer-value="Mon" data-field-id="19" aria-checked="false" aria-disabled="true">Mon</div>
+      <div role="checkbox" aria-label="Tue, response for Week 1" data-answer-value="Tue" data-field-id="19" aria-checked="false" aria-disabled="true">Tue</div>
+    </div>
+    <div role="group">
+      <div role="checkbox" aria-label="Mon, response for Week 2" data-answer-value="Mon" data-field-id="20" aria-checked="false" aria-disabled="true">Mon</div>
+      <div role="checkbox" aria-label="Tue, response for Week 2" data-answer-value="Tue" data-field-id="20" aria-checked="false" aria-disabled="true">Tue</div>
+    </div>
+    <div role="checkbox" aria-checked="false" style="display:none"></div>
+    <div role="checkbox" aria-checked="false" style="display:none"></div>
   </div>
   <div role="alert"></div>
   <div role="button" id="submit" data-href="done.html">Submit</div>

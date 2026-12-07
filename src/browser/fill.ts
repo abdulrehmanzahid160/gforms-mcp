@@ -157,7 +157,10 @@ export async function fillForm(page: Page, opts: FillOptions): Promise<FillResul
   return { status: "ready", screenshots, warnings, pagesFilled };
 }
 
-export type SubmitResult = { ok: true; message: string } | { ok: false; reason: string };
+export type SubmitResult =
+  | { ok: true; message: string }
+  /** `captcha`: Google showed a challenge after Submit; the page should stay open for a person. */
+  | { ok: false; reason: string; captcha?: boolean };
 
 const MAYBE_RECORDED =
   "The response may or may not have been recorded. Check the form (or your email receipt) before trying again.";
@@ -225,6 +228,14 @@ export async function submitPreparedPage(
         .catch(() => ({ kind: "loading" as const })); // context replaced mid-navigation
       if (state.kind === "loading") continue;
       if (state.confirmed && navigated) return { ok: true, message: await confirmationText(page) };
+      if (!navigated && (await hasCaptcha(page))) {
+        return {
+          ok: false,
+          captcha: true,
+          reason:
+            "Google asked for a CAPTCHA after Submit. Nothing is recorded yet: the user can solve it in the open browser window to finish the submission (gforms-mcp won't solve it).",
+        };
+      }
       if (!navigated && state.hasQuestions && state.errors.length > 0) {
         return {
           ok: false,
@@ -316,27 +327,39 @@ async function resetLeftovers(
     const v = answers.get(q.questionId)?.value;
 
     if (q.type === "checkboxes" || q.type === "checkbox_grid") {
+      // Keys are "<rowEntryId>|<column>" for grids and "|<option>" for checkboxes.
       const wanted = new Set<string>();
       if (v?.kind === "multi") {
         for (const choice of v.choices) wanted.add(`|${choice}`);
         if (v.other !== undefined) wanted.add(`|${OTHER}`);
       } else if (v?.kind === "grid") {
-        for (const row of v.rows) for (const col of row.columns) wanted.add(`${row.label}|${col}`);
+        for (const row of v.rows)
+          for (const col of row.columns) wanted.add(`${row.entryId}|${col}`);
       }
-      const boxes = c.locator('[role="checkbox"][aria-checked="true"]');
+      const rowIdByLabel = new Map((q.grid?.rows ?? []).map((r) => [r.label, r.entryId]));
+      // Only real answer cells (the page also has unlabelled duplicates for small screens).
+      const boxes = c.locator(
+        '[role="checkbox"][aria-checked="true"][data-answer-value], [role="checkbox"][aria-checked="true"][data-value]',
+      );
       for (let i = (await boxes.count()) - 1; i >= 0; i--) {
         const box = boxes.nth(i);
-        const value =
-          (await box.getAttribute("data-answer-value")) ??
-          (await box.getAttribute("data-value")) ??
-          "";
-        const row =
-          q.type === "checkbox_grid"
-            ? ((await box.evaluate((el) =>
-                el.closest('[role="group"]')?.getAttribute("aria-label"),
-              )) ?? "")
-            : "";
-        if (!wanted.has(`${row}|${value}`)) {
+        const cell = await box.evaluate((el) => ({
+          value: el.getAttribute("data-answer-value") ?? el.getAttribute("data-value") ?? "",
+          field: el.getAttribute("data-field-id"),
+          label: el.getAttribute("aria-label"),
+          group: el.closest('[role="group"]')?.getAttribute("aria-label") ?? null,
+        }));
+        let row = "";
+        if (q.type === "checkbox_grid") {
+          const labelRow = cell.label?.split(", response for ")[1];
+          row =
+            cell.field ??
+            rowIdByLabel.get(labelRow ?? "") ??
+            rowIdByLabel.get(cell.group ?? "") ??
+            "";
+          if (!row) continue; // can't tell which row: never untick what we can't identify
+        }
+        if (!wanted.has(`${row}|${cell.value}`)) {
           await box.click();
           await page.waitForTimeout(150);
         }
@@ -439,8 +462,27 @@ async function goNext(page: Page, form: NormalizedForm, nextIndex: number): Prom
   }
 }
 
+/**
+ * True only for a CAPTCHA a person must solve right now.
+ *
+ * Google adds an *invisible* reCAPTCHA to form pages (a 0×0 anchor frame plus a
+ * hidden challenge frame; verified 2026-12). It only shows a puzzle if Google gets
+ * suspicious on Submit, so its mere presence isn't a CAPTCHA to hand over.
+ */
 async function hasCaptcha(page: Page): Promise<boolean> {
-  return (await page.locator('iframe[src*="recaptcha"], iframe[title*="reCAPTCHA"]').count()) > 0;
+  return page
+    .evaluate(() =>
+      [...document.querySelectorAll('iframe[src*="recaptcha"], iframe[title*="reCAPTCHA"]')].some(
+        (f) => {
+          const r = f.getBoundingClientRect();
+          const cs = getComputedStyle(f);
+          return (
+            r.width > 30 && r.height > 30 && cs.visibility !== "hidden" && cs.display !== "none"
+          );
+        },
+      ),
+    )
+    .catch(() => false);
 }
 
 async function visibleErrors(page: Page, form: NormalizedForm): Promise<string[]> {
@@ -512,7 +554,7 @@ async function fillQuestion(page: Page, answer: ResolvedAnswer): Promise<void> {
         return;
       case "grid":
         for (const row of v.rows) {
-          for (const col of row.columns) await clickGridCell(c, q, row.label, col);
+          for (const col of row.columns) await clickGridCell(c, q, row.entryId, row.label, col);
         }
         return;
       case "date":
@@ -566,33 +608,68 @@ async function clickChecked(target: Locator, label: string): Promise<void> {
   throw new FillError(`option "${label}" didn't stay selected`);
 }
 
-async function pickDropdown(page: Page, c: Locator, choice: string): Promise<void> {
-  const box = c.locator('[role="listbox"]').first();
-  if ((await box.count()) === 0) throw new FillError("dropdown not found");
+/**
+ * Picks an option in a listbox (dropdowns, AM/PM). The popup's options live
+ * inside the same question container (verified 2026-12), so the search is
+ * scoped to it: other listboxes on the page show their selected option too.
+ */
+async function pickFromListbox(
+  page: Page,
+  c: Locator,
+  box: Locator,
+  choice: string,
+  what: string,
+): Promise<void> {
+  if ((await box.count()) === 0) throw new FillError(`${what} not found`);
+  const selected = await box
+    .locator('[role="option"][aria-selected="true"]')
+    .first()
+    .getAttribute("data-value")
+    .catch(() => null);
+  if (selected === choice) return;
   await box.click();
-  const option = page
+  const option = c
     .locator(`[role="option"][data-value=${css(choice)}]`)
     .filter({ visible: true })
     .last();
   await option.waitFor({ timeout: 5000 }).catch(() => {
-    throw new FillError(`dropdown option "${choice}" not found`);
+    throw new FillError(`${what} option "${choice}" not found`);
   });
   await option.click();
   await page.waitForTimeout(400); // the popup animates closed
 }
 
-async function clickGridCell(c: Locator, q: Question, row: string, col: string): Promise<void> {
+async function pickDropdown(page: Page, c: Locator, choice: string): Promise<void> {
+  await pickFromListbox(page, c, c.locator('[role="listbox"]').first(), choice, "dropdown");
+}
+
+/**
+ * Grid cells carry data-field-id = the row's entry id and data-answer-value
+ * (checkbox grid) or data-value (radio grid) = the column (verified 2026-12).
+ * Row containers have no label, so the row id is the reliable anchor.
+ */
+async function clickGridCell(
+  c: Locator,
+  q: Question,
+  rowEntryId: string,
+  row: string,
+  col: string,
+): Promise<void> {
   const role = q.type === "checkbox_grid" ? "checkbox" : "radio";
+  const byField = c.locator(
+    `[role="${role}"][data-field-id=${css(rowEntryId)}][data-answer-value=${css(col)}], [role="${role}"][data-field-id=${css(rowEntryId)}][data-value=${css(col)}]`,
+  );
+  if ((await byField.count()) > 0) return clickChecked(byField, `${row} → ${col}`);
+  // Fallbacks: cells labelled "<column>, response for <row>", or a labelled row group.
+  const labelled = c.locator(`[role="${role}"][aria-label=${css(`${col}, response for ${row}`)}]`);
+  if ((await labelled.count()) > 0) return clickChecked(labelled, `${row} → ${col}`);
   const groupRole = q.type === "checkbox_grid" ? "group" : "radiogroup";
   const inRow = c
     .locator(`[role="${groupRole}"][aria-label=${css(row)}]`)
     .locator(
       `[role="${role}"][data-value=${css(col)}], [role="${role}"][data-answer-value=${css(col)}]`,
     );
-  if ((await inRow.count()) > 0) return clickChecked(inRow, `${row} → ${col}`);
-  // Fallback: cells labelled "<column>, response for <row>".
-  const labelled = c.locator(`[role="${role}"][aria-label=${css(`${col}, response for ${row}`)}]`);
-  return clickChecked(labelled, `${row} → ${col}`);
+  return clickChecked(inRow, `${row} → ${col}`);
 }
 
 async function fillDate(
@@ -640,13 +717,6 @@ async function fillTime(
     if ((await secondInput.count()) > 0) await secondInput.fill(pad(second));
   }
   if (twelveHour) {
-    const want = hour < 12 ? "AM" : "PM";
-    await ampm.click();
-    const option = page
-      .locator(`[role="option"][data-value=${css(want)}]`)
-      .filter({ visible: true })
-      .last();
-    await option.click();
-    await page.waitForTimeout(300);
+    await pickFromListbox(page, c, ampm, hour < 12 ? "AM" : "PM", "AM/PM");
   }
 }

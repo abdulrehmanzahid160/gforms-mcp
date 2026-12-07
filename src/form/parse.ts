@@ -83,7 +83,8 @@ const OPTION = {
 /** Text validation kinds we understand (entry[4][0][0]/[1]). */
 const VALIDATION = {
   REGEX_KIND: 4, // verified
-  REGEX_MATCHES: 299, // verified
+  REGEX_CONTAINS: 299, // verified (live form, "Contains")
+  REGEX_MATCHES: 301, // verified (test form built with requireTextMatchesPattern)
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -386,9 +387,16 @@ function readValidation(raw: Raw): TextValidation | undefined {
   const out: TextValidation = {};
   const message = text(at(rule, 3));
   if (message) out.message = message;
-  if (num(at(rule, 0)) === VALIDATION.REGEX_KIND && num(at(rule, 1)) === VALIDATION.REGEX_MATCHES) {
+  const op = num(at(rule, 1));
+  if (
+    num(at(rule, 0)) === VALIDATION.REGEX_KIND &&
+    (op === VALIDATION.REGEX_MATCHES || op === VALIDATION.REGEX_CONTAINS)
+  ) {
     const pattern = str(at(at(rule, 2), 0));
-    if (pattern) out.pattern = pattern;
+    if (pattern) {
+      out.pattern = pattern;
+      out.patternMode = op === VALIDATION.REGEX_MATCHES ? "full" : "contains";
+    }
   }
   return Object.keys(out).length > 0 ? out : undefined;
 }

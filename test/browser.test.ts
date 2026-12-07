@@ -116,6 +116,22 @@ const form: NormalizedForm = {
       page: 1,
       rawType: 10,
     },
+    {
+      questionId: "9",
+      title: "Days",
+      type: "checkbox_grid",
+      required: false,
+      grid: {
+        rows: [
+          { label: "Week 1", entryId: "19", required: false },
+          { label: "Week 2", entryId: "20", required: false },
+        ],
+        columns: ["Mon", "Tue"],
+        multiPerRow: true,
+      },
+      page: 1,
+      rawType: 7,
+    },
   ],
 };
 
@@ -152,6 +168,7 @@ describe.skipIf(!executable)("browser filling (mock Google Forms DOM)", () => {
       { questionId: "6", value: { Morning: "Good" } },
       { questionId: "7", value: "2026-12-24" },
       { questionId: "8", value: "14:30" },
+      { questionId: "9", value: { "Week 1": ["Mon", "Tue"], "Week 2": ["Tue"] } },
     ]);
     expect(validation.errors).toEqual([]);
 
@@ -177,6 +194,17 @@ describe.skipIf(!executable)("browser filling (mock Google Forms DOM)", () => {
     expect(await page.locator('input[aria-label="Hour"]').inputValue()).toBe("02");
     expect(await page.locator('input[aria-label="Minute"]').inputValue()).toBe("30");
     expect(await page.locator('[role="listbox"]').nth(1).getAttribute("data-selected")).toBe("PM");
+    // Checkbox grid, keyed by row entry id: the leftover-clearing pass must not untick these.
+    const cell = (row: string, col: string) =>
+      page
+        .locator(`[data-field-id="${row}"][data-answer-value="${col}"]`)
+        .getAttribute("aria-checked");
+    expect([
+      await cell("19", "Mon"),
+      await cell("19", "Tue"),
+      await cell("20", "Mon"),
+      await cell("20", "Tue"),
+    ]).toEqual(["true", "true", "false", "true"]);
 
     const submitted = await submitPreparedPage(page);
     expect(submitted).toEqual({

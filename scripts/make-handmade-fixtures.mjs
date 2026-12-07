@@ -90,7 +90,7 @@ writeFileSync(
         "Phone",
         "10 digits",
         0,
-        [[1001, null, 0, null, [[4, 299, ["^[0-9]{10}$"], "Enter 10 digits."]]]],
+        [[1001, null, 0, null, [[4, 301, ["^[0-9]{10}$"], "Enter 10 digits."]]]],
         ...tail("Phone"),
       ],
       [102, "About you", null, 1, [[1002, null, 0]], ...tail("About you")],

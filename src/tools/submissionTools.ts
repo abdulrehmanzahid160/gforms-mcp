@@ -252,7 +252,7 @@ async function confirm(ctx: ServerContext, draftId: string): Promise<CallToolRes
   }
 
   const dup = duplicateWarning(await ctx.submitLog.recent(draft.formId));
-  let result: SubmitOutcome;
+  let result: SubmitOutcome & { captcha?: boolean };
   try {
     if (draft.mode === "fast") {
       result = await submitFast(draft);
@@ -270,9 +270,11 @@ async function confirm(ctx: ServerContext, draftId: string): Promise<CallToolRes
       ok: false,
       reason: `${(err as Error).message}. The response may or may not have been recorded. Check the form before trying again.`,
     };
-  } finally {
-    await disposeDraft(draft);
   }
+  // A CAPTCHA after Submit: leave a visible window open so the user can finish it.
+  const handOver =
+    !result.ok && result.captcha === true && draft.mode === "browser" && draft.visible;
+  await disposeDraft(draft, handOver ? "hand-over" : "done");
 
   if (!result.ok) {
     return {

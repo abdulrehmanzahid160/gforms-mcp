@@ -141,11 +141,17 @@ export class DraftStore {
 /**
  * Deletes the draft's screenshots and closes its page. Never throws.
  * On expiry, a visible needs-human window stays open: the user may be mid-way through it.
+ * "hand-over" keeps a visible window open on purpose (e.g. a CAPTCHA after Submit).
  */
-export async function disposeDraft(draft: Draft, why: "expired" | "done" = "done"): Promise<void> {
+export async function disposeDraft(
+  draft: Draft,
+  why: "expired" | "done" | "hand-over" = "done",
+): Promise<void> {
   await Promise.all(draft.screenshotPaths.map((p) => rm(p, { force: true }).catch(() => {})));
   const keepWindow =
-    why === "expired" && draft.mode === "browser" && draft.needsHuman && draft.visible;
+    draft.mode === "browser" &&
+    draft.visible &&
+    (why === "hand-over" || (why === "expired" && draft.needsHuman));
   if (draft.mode === "browser" && !keepWindow && !draft.page.isClosed()) {
     await draft.page.close().catch(() => {});
   }

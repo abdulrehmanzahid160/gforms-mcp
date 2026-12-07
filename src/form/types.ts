@@ -65,6 +65,8 @@ export interface TextValidation {
   message?: string;
   /** Regex the answer must match, when the creator used "Regular expression → Matches". */
   pattern?: string;
+  /** "full": the whole answer must match ("Matches"). "contains": a match anywhere ("Contains"). */
+  patternMode?: "full" | "contains";
 }
 
 export interface Question {

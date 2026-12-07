@@ -70,7 +70,7 @@ function sampleAnswers(form) {
         value = /\be-?mail\b/i.test(q.title)
           ? "test@example.com"
           : /phone|mobile|cell/i.test(q.title)
-            ? "5550100"
+            ? "0123456789"
             : "Test answer";
         break;
       case "paragraph":

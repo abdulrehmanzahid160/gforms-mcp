@@ -39,14 +39,17 @@ setTimeout(() => {
         opt.setAttribute("role", "option");
         opt.dataset.value = value;
         opt.textContent = value;
-        opt.addEventListener("click", () => {
+        opt.addEventListener("click", (event) => {
+          event.stopPropagation();
           list.dataset.selected = value;
-          list.textContent = value;
+          // Like Google: the closed listbox shows the selected option element.
+          list.innerHTML = `<div role="option" data-value="${value}" aria-selected="true">${value}</div>`;
           popup.remove();
         });
         popup.appendChild(opt);
       }
-      document.body.appendChild(popup);
+      // Like Google: the popup lives inside the same question container.
+      list.parentElement.appendChild(popup);
     });
   }
   for (const btn of document.querySelectorAll('[role="button"][data-href]')) {

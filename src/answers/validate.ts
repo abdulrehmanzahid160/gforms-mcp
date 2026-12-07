@@ -213,22 +213,23 @@ function resolveText(q: Question, value: AnswerValue, warnings: string[]): Resol
   if (q.type === "short_text" && /[\r\n]/.test(text)) {
     warnings.push(`"${q.title}" is a short-answer field; line breaks will be removed.`);
   }
+  const cleaned = q.type === "short_text" ? text.replace(/[\r\n]+/g, " ") : text;
   const pattern = q.validation?.pattern;
   if (pattern) {
+    let re: RegExp | undefined;
     try {
-      if (!new RegExp(pattern).test(text)) {
-        warnings.push(
-          `"${q.title}": "${text}" may be rejected by the form's rule${q.validation?.message ? ` ("${q.validation.message}")` : ""}.`,
-        );
-      }
+      re = new RegExp(q.validation?.patternMode === "full" ? `^(?:${pattern})$` : pattern);
     } catch {
       // Google uses RE2; a pattern JS can't compile is just not checked.
     }
+    // Google would reject this at Next/Submit; say so now, before any browser opens.
+    if (re && !re.test(cleaned)) {
+      throw new AnswerError(
+        `"${cleaned}" doesn't pass the form's rule${q.validation?.message ? ` "${q.validation.message}"` : ""} (pattern ${pattern}).`,
+      );
+    }
   }
-  return {
-    kind: "text",
-    text: q.type === "short_text" ? text.replace(/[\r\n]+/g, " ") : text,
-  };
+  return { kind: "text", text: cleaned };
 }
 
 /** Exact match first, then a unique trimmed case-insensitive match. */

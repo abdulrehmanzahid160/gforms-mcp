@@ -102,18 +102,43 @@ describe("validateAnswers: single page", () => {
     expect(messages(r2)).toMatch(/answer is empty/);
   });
 
-  it("warns (not errors) on regex mismatch and strips newlines from short text", () => {
+  it("rejects answers that break the form's regex rule, before any browser opens", () => {
+    const phone = (value: string) =>
+      validateAnswers(basic, [...basicRequired, { questionId: "101", value }], { email: "a@b.co" });
+    expect(messages(phone("12"))).toMatch(/doesn't pass the form's rule "Enter 10 digits."/);
+    // "Matches" is a full match: extra characters around a valid number fail too.
+    expect(messages(phone("x0123456789"))).toMatch(/doesn't pass/);
+    expect(phone("0123456789").ok).toBe(true);
+  });
+
+  it("checks 'Contains' rules as a partial match", () => {
+    const contains = {
+      ...basic,
+      questions: basic.questions.map((q) =>
+        q.questionId === "101"
+          ? { ...q, validation: { pattern: "[0-9]{3}", patternMode: "contains" as const } }
+          : q,
+      ),
+    };
     const r = validateAnswers(
-      basic,
-      [
-        { questionId: "100", value: "Ada\nL" },
-        ...basicRequired.slice(1),
-        { questionId: "101", value: "12" },
-      ],
-      { email: "a@b.co" },
+      contains,
+      [...basicRequired, { questionId: "101", value: "call 555 now" }],
+      {
+        email: "a@b.co",
+      },
     );
     expect(r.ok).toBe(true);
-    expect(r.warnings.join("\n")).toMatch(/may be rejected.*Enter 10 digits/);
+  });
+
+  it("strips newlines from short text", () => {
+    const r = validateAnswers(
+      basic,
+      [{ questionId: "100", value: "Ada\nL" }, ...basicRequired.slice(1)],
+      {
+        email: "a@b.co",
+      },
+    );
+    expect(r.ok).toBe(true);
     expect(r.warnings.join("\n")).toMatch(/line breaks will be removed/);
     expect(displayValue(r.answers[0]!.value)).toBe("Ada L");
   });
